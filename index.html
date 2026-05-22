@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Array Visualizer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.92), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(210, 210, 210, 0.7), transparent 38%),
+        linear-gradient(135deg, #ffffff, #f4f4f4 42%, #e9e9e9 100%);
+      color: #111111;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 30px;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.48) 45%, transparent 80%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: min(1000px, 100%);
+      background: rgba(255, 255, 255, 0.86);
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 32px;
+      backdrop-filter: blur(16px);
+    }
+
+    .title {
+      margin: 0 0 10px;
+      font-size: 32px;
+      color: #111111;
+      text-align: center;
+      letter-spacing: 1.8px;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: #555555;
+      text-align: center;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #d4d4d4;
+      border-radius: 0;
+      font-size: 15px;
+      outline: none;
+      background: rgba(255, 255, 255, 0.92);
+      color: #111111;
+      box-shadow: none;
+    }
+
+    input::placeholder {
+      color: #8a8a8a;
+    }
+
+    input:focus {
+      border-color: #111111;
+      box-shadow: none;
+    }
+
+    button {
+      border: 1px solid #111111;
+      border-radius: 0;
+      padding: 12px 16px;
+      font-size: 15px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #111111, #333333);
+      color: #ffffff;
+      white-space: nowrap;
+      box-shadow: none;
+    }
+
+    button:hover {
+      background: linear-gradient(135deg, #000000, #1f1f1f);
+      box-shadow: none;
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, #f7f7f7, #dedede);
+      color: #111111;
+      border-color: #bdbdbd;
+    }
+
+    button.secondary:hover {
+      background: linear-gradient(135deg, #ffffff, #d8d8d8);
+    }
+
+    .chart-card {
+      height: 420px;
+      border-radius: 0;
+      padding: 24px 20px 44px;
+      background:
+        radial-gradient(circle at top, rgba(255, 255, 255, 0.95), transparent 45%),
+        linear-gradient(180deg, rgba(250, 250, 250, 0.94), rgba(236, 236, 236, 0.96));
+      border: 1px solid #dddddd;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 14px;
+      overflow-x: auto;
+      position: relative;
+      box-shadow: none;
+    }
+
+    .chart-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgba(0, 0, 0, 0.045) 1px, transparent 1px);
+      background-size: 100% 48px;
+      pointer-events: none;
+      border-radius: 0;
+    }
+
+    .chart-card::after {
+      content: "";
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 44px;
+      height: 1px;
+      background: #444444;
+    }
+
+    .chart-card.no-grid::before {
+      display: none;
+    }
+
+    .chart-card.no-axis::after {
+      display: none;
+    }
+
+    .bar-group {
+      min-width: 54px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      position: relative;
+      z-index: 1;
+      cursor: pointer;
+    }
+
+    .bar-value {
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #222222;
+      font-weight: bold;
+    }
+
+    .bar {
+      width: 38px;
+      min-height: 4px;
+      border-radius: 0;
+      background: linear-gradient(180deg, #333333 0%, #111111 100%);
+      box-shadow: none;
+    }
+
+    .bar-group.selected .bar {
+      background: linear-gradient(180deg, #ffffff 0%, #cfcfcf 45%, #7a7a7a 100%);
+      border: 1px solid #111111;
+      box-shadow: none;
+    }
+
+    .bar-group.selected .bar-value,
+    .bar-group.selected .bar-label {
+      color: #000000;
+      font-weight: bold;
+    }
+
+    .bar-label {
+      position: absolute;
+      bottom: -28px;
+      color: #555555;
+      font-size: 13px;
+    }
+
+    .array-text {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(238, 238, 238, 0.94));
+      border: 1px solid #d8d8d8;
+      color: #111111;
+      font-family: Consolas, monospace;
+      word-break: break-all;
+      box-shadow: none;
+    }
+
+    .selected-text {
+      margin-top: 12px;
+      color: #111111;
+      font-size: 14px;
+      font-family: Consolas, monospace;
+    }
+
+    body.compact {
+      padding: 0;
+    }
+
+    body.compact::before,
+    body.compact::after {
+      display: none;
+    }
+
+    body.compact .container {
+      width: 100vw;
+      min-height: 100vh;
+      padding: 0;
+      background: transparent;
+      backdrop-filter: none;
+    }
+
+    body.compact .chart-card {
+      width: 100vw;
+      height: 100vh;
+      border: none;
+    }
+
+    @media (max-width: 760px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .title {
+        font-size: 26px;
+      }
+
+      .container {
+        padding: 22px;
+      }
+
+      .chart-card {
+        height: 340px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="app" class="container">
+    <h1 id="title" class="title">Array Visualizer</h1>
+    <p id="subtitle" class="subtitle"></p>
+
+    <section id="controls" class="controls">
+      <input id="arrayInput" type="text" placeholder="Example: 12, 28, 8, 40, 18" />
+      <button onclick="ArrayVisualizer.updateFromInput()">Update Chart</button>
+      <button class="secondary" onclick="ArrayVisualizer.randomize()">Random Array</button>
+    </section>
+
+    <section id="chart" class="chart-card"></section>
+
+    <div id="arrayText" class="array-text"></div>
+    <div id="selectedText" class="selected-text"></div>
+  </main>
+
+  <script>
+    const ArrayVisualizer = (function () {
+      let dataArray = [12, 28, 8, 40, 18, 32];
+      let selectedIndex = -1;
+
+      const defaultOptions = {
+        title: "Array Visualizer",
+        subtitle: "",
+        showTitle: true,
+        showSubtitle: false,
+        showControls: true,
+        showArrayText: true,
+        showSelectedText: true,
+        showValues: true,
+        showIndexes: true,
+        showGrid: true,
+        showAxisLine: true,
+        compactMode: false,
+        centerBars: true,
+        chartHeight: 420,
+        barWidth: 38,
+        barGap: 14,
+        maxBarHeightOffset: 90,
+        allowNegative: false,
+        minRandomValue: 1,
+        maxRandomValue: 50,
+        randomLength: 8
+      };
+
+      let options = { ...defaultOptions };
+
+      const elements = {
+        body: document.body,
+        app: document.getElementById("app"),
+        title: document.getElementById("title"),
+        subtitle: document.getElementById("subtitle"),
+        controls: document.getElementById("controls"),
+        chart: document.getElementById("chart"),
+        arrayInput: document.getElementById("arrayInput"),
+        arrayText: document.getElementById("arrayText"),
+        selectedText: document.getElementById("selectedText")
+      };
+
+      function clampNumber(value, fallback = 0) {
+        const number = Number(value);
+        return Number.isNaN(number) ? fallback : number;
+      }
+
+      function cleanArray(array) {
+        if (!Array.isArray(array)) return [];
+
+        return array
+          .map(value => Number(value))
+          .filter(value => !Number.isNaN(value))
+          .filter(value => options.allowNegative || value >= 0);
+      }
+
+      function setVisibility(element, shouldShow) {
+        element.classList.toggle("hidden", !shouldShow);
+      }
+
+      function applyOptions() {
+        elements.title.textContent = options.title;
+        elements.subtitle.textContent = options.subtitle;
+
+        setVisibility(elements.title, options.showTitle && options.title !== "");
+        setVisibility(elements.subtitle, options.showSubtitle && options.subtitle !== "");
+        setVisibility(elements.controls, options.showControls);
+        setVisibility(elements.arrayText, options.showArrayText);
+        setVisibility(elements.selectedText, options.showSelectedText);
+
+        elements.body.classList.toggle("compact", options.compactMode);
+        elements.chart.style.height = options.compactMode ? "100vh" : `${options.chartHeight}px`;
+        elements.chart.style.justifyContent = options.centerBars ? "center" : "flex-start";
+        elements.chart.style.gap = `${options.barGap}px`;
+
+        elements.chart.style.setProperty("--grid-display", options.showGrid ? "block" : "none");
+      }
+
+      function renderChart() {
+        applyOptions();
+        elements.chart.innerHTML = "";
+
+        elements.chart.classList.toggle("no-grid", !options.showGrid);
+        elements.chart.classList.toggle("no-axis", !options.showAxisLine);
+
+        if (dataArray.length === 0) {
+          selectedIndex = -1;
+          elements.chart.innerHTML = "<p style='margin:auto;color:#555555;'>The array is empty.</p>";
+          elements.arrayText.textContent = "[]";
+          elements.selectedText.textContent = "Selected: none";
+          elements.arrayInput.value = "";
+          return;
+        }
+
+        if (selectedIndex >= dataArray.length) {
+          selectedIndex = dataArray.length - 1;
+        }
+
+        const maxValue = Math.max(...dataArray.map(value => Math.abs(value)), 1);
+        const maxBarHeight = Math.max(elements.chart.clientHeight - options.maxBarHeightOffset, 20);
+
+        dataArray.forEach((value, index) => {
+          const barGroup = document.createElement("div");
+          barGroup.className = "bar-group";
+          barGroup.style.minWidth = `${options.barWidth + 16}px`;
+
+          if (index === selectedIndex) {
+            barGroup.classList.add("selected");
+          }
+
+          barGroup.onclick = function () {
+            selectElement(index);
+          };
+
+          const valueText = document.createElement("div");
+          valueText.className = "bar-value";
+          valueText.textContent = value;
+          setVisibility(valueText, options.showValues);
+
+          const bar = document.createElement("div");
+          bar.className = "bar";
+          bar.style.width = `${options.barWidth}px`;
+          bar.style.height = `${(Math.abs(value) / maxValue) * maxBarHeight}px`;
+
+          const label = document.createElement("div");
+          label.className = "bar-label";
+          label.textContent = index;
+          setVisibility(label, options.showIndexes);
+
+          barGroup.appendChild(valueText);
+          barGroup.appendChild(bar);
+          barGroup.appendChild(label);
+          elements.chart.appendChild(barGroup);
+        });
+
+        elements.arrayText.textContent = JSON.stringify(dataArray);
+        elements.arrayInput.value = dataArray.join(", ");
+
+        if (selectedIndex === -1) {
+          elements.selectedText.textContent = "Selected: none";
+        } else {
+          elements.selectedText.textContent = `Selected: index ${selectedIndex}, value ${dataArray[selectedIndex]}`;
+        }
+      }
+
+      function setArray(newArray) {
+        dataArray = cleanArray(newArray);
+
+        if (selectedIndex >= dataArray.length) {
+          selectedIndex = dataArray.length - 1;
+        }
+
+        renderChart();
+      }
+
+      function getArray() {
+        return [...dataArray];
+      }
+
+      function updateValue(index, value) {
+        if (index < 0 || index >= dataArray.length) return;
+
+        const number = Number(value);
+        if (Number.isNaN(number)) return;
+        if (!options.allowNegative && number < 0) return;
+
+        dataArray[index] = number;
+        renderChart();
+      }
+
+      function pushValue(value) {
+        const number = Number(value);
+        if (Number.isNaN(number)) return;
+        if (!options.allowNegative && number < 0) return;
+
+        dataArray.push(number);
+        renderChart();
+      }
+
+      function removeAt(index) {
+        if (index < 0 || index >= dataArray.length) return;
+
+        dataArray.splice(index, 1);
+
+        if (selectedIndex >= dataArray.length) {
+          selectedIndex = dataArray.length - 1;
+        }
+
+        renderChart();
+      }
+
+      function clear() {
+        dataArray = [];
+        selectedIndex = -1;
+        renderChart();
+      }
+
+      function selectElement(index) {
+        if (index < 0 || index >= dataArray.length) {
+          selectedIndex = -1;
+        } else {
+          selectedIndex = index;
+        }
+
+        renderChart();
+      }
+
+      function getSelectedIndex() {
+        return selectedIndex;
+      }
+
+      function getSelectedValue() {
+        return selectedIndex === -1 ? null : dataArray[selectedIndex];
+      }
+
+      function deselect() {
+        selectedIndex = -1;
+        renderChart();
+      }
+
+      function updateFromInput() {
+        const rawText = elements.arrayInput.value.trim();
+
+        if (rawText === "") {
+          clear();
+          return;
+        }
+
+        const newArray = rawText.split(",").map(item => Number(item.trim()));
+        setArray(newArray);
+      }
+
+      function randomize(length = options.randomLength, min = options.minRandomValue, max = options.maxRandomValue) {
+        const finalLength = Math.max(0, Math.floor(clampNumber(length, options.randomLength)));
+        const finalMin = clampNumber(min, options.minRandomValue);
+        const finalMax = clampNumber(max, options.maxRandomValue);
+        const low = Math.min(finalMin, finalMax);
+        const high = Math.max(finalMin, finalMax);
+
+        const newArray = Array.from({ length: finalLength }, function () {
+          return Math.floor(Math.random() * (high - low + 1)) + low;
+        });
+
+        setArray(newArray);
+        return getArray();
+      }
+
+      function configure(newOptions = {}) {
+        options = { ...options, ...newOptions };
+        renderChart();
+      }
+
+      function resetOptions() {
+        options = { ...defaultOptions };
+        renderChart();
+      }
+
+      function setTitle(text) {
+        configure({ title: String(text), showTitle: true });
+      }
+
+      function setSubtitle(text) {
+        configure({ subtitle: String(text), showSubtitle: true });
+      }
+
+      function hideTitle() {
+        configure({ showTitle: false });
+      }
+
+      function showTitle() {
+        configure({ showTitle: true });
+      }
+
+      function hideSubtitle() {
+        configure({ showSubtitle: false });
+      }
+
+      function showSubtitle() {
+        configure({ showSubtitle: true });
+      }
+
+      function hideControls() {
+        configure({ showControls: false });
+      }
+
+      function showControls() {
+        configure({ showControls: true });
+      }
+
+      function compactMode() {
+        configure({
+          compactMode: true,
+          showTitle: false,
+          showSubtitle: false,
+          showControls: false,
+          showArrayText: false,
+          showSelectedText: false
+        });
+      }
+
+      function normalMode() {
+        configure({
+          compactMode: false,
+          showTitle: true,
+          showControls: true,
+          showArrayText: true,
+          showSelectedText: true
+        });
+      }
+
+      renderChart();
+
+      return {
+        configure,
+        resetOptions,
+        setArray,
+        getArray,
+        updateValue,
+        pushValue,
+        removeAt,
+        clear,
+        selectElement,
+        getSelectedIndex,
+        getSelectedValue,
+        deselect,
+        updateFromInput,
+        randomize,
+        setTitle,
+        setSubtitle,
+        hideTitle,
+        showTitle,
+        hideSubtitle,
+        showSubtitle,
+        hideControls,
+        showControls,
+        compactMode,
+        normalMode,
+        renderChart
+      };
+    })();
+
+    window.ArrayVisualizer = ArrayVisualizer;
+
+    // Backward-compatible shortcut methods.
+    function setArray(array) {
+      ArrayVisualizer.setArray(array);
+    }
+
+    function selectElement(index) {
+      ArrayVisualizer.selectElement(index);
+    }
+
+    function hideControls() {
+      ArrayVisualizer.hideControls();
+    }
+
+    function showControls() {
+      ArrayVisualizer.showControls();
+    }
+  </script>
+</body>
+</html>
